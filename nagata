@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Last Echoes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/tone@14.9.11/build/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d0d0d;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            flex-direction: column;
+            padding: 1rem;
+        }
+
+        .container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        canvas {
+            background-color: #0a0a0a;
+            border: 2px solid #333;
+            border-radius: 12px;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+            width: 100%;
+            height: auto;
+            aspect-ratio: 16 / 9;
+        }
+
+        #game-info {
+            background-color: #1a1a1a;
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            border: 1px solid #2a2a2a;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        .game-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #00ffff;
+            text-shadow: 0 0 10px #00ffff;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            font-size: 1.25rem;
+            color: #bbbbbb;
+            margin-bottom: 1rem;
+        }
+
+        .game-text {
+            color: #cccccc;
+            line-height: 1.5;
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            background: linear-gradient(45deg, #00ffff, #0077ff);
+            color: #0d0d0d;
+            font-size: 1.25rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 9999px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(0, 255, 255, 0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 255, 255, 0.6);
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            background-color: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(5px);
+            border-radius: 12px;
+            text-align: center;
+            transition: opacity 0.5s ease-in-out;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .overlay-title {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #ff4d4d;
+            text-shadow: 0 0 10px #ff0000;
+            margin-bottom: 1rem;
+        }
+
+        .overlay-text {
+            font-size: 1.5rem;
+            color: #ffffff;
+            margin-bottom: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="game-title">The Last Echoes</h1>
+        <div id="game-info">
+            <p class="subtitle">เอาชีวิตรอดจากเสียงสะท้อน</p>
+            <p class="game-text">คุณคือผู้รอดชีวิตในโลกที่ถูกปกคลุมด้วย "เสียงสะท้อน" จากอดีตที่ชั่วร้าย</p>
+            <p class="game-text">ภารกิจของคุณคือการเดินทางไปยังจุดหมายปลายทางเพื่อหยุดยั้งมัน</p>
+            <p class="game-text">ศัตรูนั้นมองไม่เห็นด้วยตาเปล่า แต่คุณสามารถได้ยินเสียงของพวกมันเท่านั้น</p>
+            <p class="game-text">ใช้อุปกรณ์พิเศษของคุณเพื่อเปิดเผยร่างของพวกมันชั่วคราวและหลบหนี</p>
+            <br>
+            <p class="game-text font-bold">ควบคุม:</p>
+            <p class="game-text">WASD หรือลูกศร: เคลื่อนที่</p>
+            <p class="game-text">Spacebar: ใช้อุปกรณ์พิเศษ (มีคูลดาวน์)</p>
+        </div>
+        <button id="start-button" class="btn">เริ่มเกม</button>
+        <canvas id="gameCanvas"></canvas>
+
+        <div id="gameOverOverlay" class="overlay">
+            <h2 class="overlay-title">เกมจบแล้ว</h2>
+            <p class="overlay-text">คุณถูกเสียงสะท้อนกลืนกิน...</p>
+            <button id="restart-button" class="btn">ลองอีกครั้ง</button>
+        </div>
+        
+        <div id="gameWinOverlay" class="overlay">
+            <h2 class="overlay-title" style="color: #00ffff; text-shadow: 0 0 10px #00ffff;">คุณเอาชนะได้แล้ว!</h2>
+            <p class="overlay-text">คุณเดินทางถึงจุดหมายและหยุดยั้งเสียงสะท้อนได้สำเร็จ</p>
+            <button id="win-restart-button" class="btn">เล่นอีกครั้ง</button>
+        </div>
+
+    </div>
+
+    <script>
+        // โค้ด JavaScript สำหรับเกม
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const startButton = document.getElementById('start-button');
+            const gameOverOverlay = document.getElementById('gameOverOverlay');
+            const restartButton = document.getElementById('restart-button');
+            const gameWinOverlay = document.getElementById('gameWinOverlay');
+            const winRestartButton = document.getElementById('win-restart-button');
+            const gameInfo = document.getElementById('game-info');
+
+            canvas.style.display = 'none';
+
+            let isGameRunning = false;
+            let player, enemies, destination;
+            let keys = {};
+
+            // สถานะของอุปกรณ์พิเศษ
+            const DEVICE_COOLDOWN = 5000; // 5 วินาที
+            const DEVICE_DURATION = 1000; // 1 วินาที
+            let lastDeviceUse = 0;
+            let isDeviceActive = false;
+            
+            // การตั้งค่าเสียง
+            let ambientSynth, deviceSynth;
+
+            // ฟังก์ชันสำหรับตั้งค่าเสียงด้วย Tone.js
+            function setupAudio() {
+                // สร้างเสียงบรรยากาศ (Ambient Drone)
+                ambientSynth = new Tone.Synth({
+                    oscillator: { type: "sawtooth" },
+                    envelope: {
+                        attack: 2,
+                        decay: 1,
+                        sustain: 0.5,
+                        release: 4,
+                    }
+                }).toDestination();
+                ambientSynth.volume.value = -20; // ลดเสียงเบาๆ
+
+                // สร้างเสียงสำหรับอุปกรณ์พิเศษ
+                deviceSynth = new Tone.MembraneSynth().toDestination();
+                deviceSynth.volume.value = -10; // เสียงเบาๆ แต่ชัดเจน
+            }
+
+            // ฟังก์ชันสำหรับเริ่มเกม
+            function startGame() {
+                // เริ่มต้น Tone.js audio context
+                Tone.start();
+                if (ambientSynth) {
+                    ambientSynth.triggerAttackRelease("C2", "8n");
+                }
+                
+                canvas.style.display = 'block';
+                gameInfo.style.display = 'none';
+                startButton.style.display = 'none';
+                gameOverOverlay.classList.remove('active');
+                gameWinOverlay.classList.remove('active');
+
+                // กำหนดขนาด Canvas ตามหน้าจอ
+                resizeCanvas();
+                window.addEventListener('resize', resizeCanvas);
+
+                // กำหนดค่าเริ่มต้นของเกม
+                player = { x: canvas.width / 2, y: canvas.height - 50, size: 10, speed: 3 };
+                enemies = [
+                    { x: 100, y: 100, size: 20, speed: 1.5, color: 'rgba(255, 0, 0, 0.5)', targetX: 100, targetY: 100 },
+                    { x: canvas.width - 100, y: 100, size: 20, speed: 2, color: 'rgba(255, 0, 0, 0.5)', targetX: canvas.width - 100, targetY: 100 },
+                    { x: 200, y: 200, size: 20, speed: 1.8, color: 'rgba(255, 0, 0, 0.5)', targetX: 200, targetY: 200 }
+                ];
+                
+                // จุดหมายปลายทาง
+                destination = { x: canvas.width / 2, y: 50, radius: 25 };
+
+                isGameRunning = true;
+                lastDeviceUse = 0;
+                isDeviceActive = false;
+                
+                gameLoop();
+            }
+
+            // ปรับขนาด Canvas เมื่อหน้าจอเปลี่ยน
+            function resizeCanvas() {
+                const containerWidth = canvas.parentElement.clientWidth;
+                canvas.width = containerWidth;
+                canvas.height = containerWidth / (16 / 9);
+            }
+
+            // จัดการการกดปุ่ม
+            window.addEventListener('keydown', (e) => {
+                keys[e.key] = true;
+                if (e.key === ' ' && isGameRunning) {
+                    const now = Date.now();
+                    if (now - lastDeviceUse > DEVICE_COOLDOWN) {
+                        isDeviceActive = true;
+                        lastDeviceUse = now;
+                        if (deviceSynth) {
+                            deviceSynth.triggerAttackRelease("C4", "8n");
+                        }
+                        setTimeout(() => {
+                            isDeviceActive = false;
+                        }, DEVICE_DURATION);
+                    }
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                keys[e.key] = false;
+            });
+
+            // อัปเดตการเคลื่อนที่ของผู้เล่น
+            function updatePlayer() {
+                if (keys['w'] || keys['W'] || keys['ArrowUp']) {
+                    player.y -= player.speed;
+                }
+                if (keys['s'] || keys['S'] || keys['ArrowDown']) {
+                    player.y += player.speed;
+                }
+                if (keys['a'] || keys['A'] || keys['ArrowLeft']) {
+                    player.x -= player.speed;
+                }
+                if (keys['d'] || keys['D'] || keys['ArrowRight']) {
+                    player.x += player.speed;
+                }
+                
+                // ป้องกันไม่ให้ผู้เล่นออกนอกขอบ Canvas
+                player.x = Math.max(player.size, Math.min(canvas.width - player.size, player.x));
+                player.y = Math.max(player.size, Math.min(canvas.height - player.size, player.y));
+            }
+
+            // อัปเดตตำแหน่งศัตรู
+            function updateEnemies() {
+                enemies.forEach(enemy => {
+                    // AI ง่ายๆ: ศัตรูเคลื่อนที่สุ่มไปมารอบๆ ตำแหน่งเป้าหมาย
+                    const dx = enemy.targetX - enemy.x;
+                    const dy = enemy.targetY - enemy.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < 5) {
+                        // เมื่อถึงเป้าหมายแล้ว ให้กำหนดเป้าหมายใหม่แบบสุ่ม
+                        enemy.targetX = Math.random() * canvas.width;
+                        enemy.targetY = Math.random() * canvas.height;
+                    } else {
+                        // เคลื่อนที่เข้าหาเป้าหมาย
+                        enemy.x += (dx / distance) * enemy.speed;
+                        enemy.y += (dy / distance) * enemy.speed;
+                    }
+
+                    // เพิ่มโอกาสที่ศัตรูจะตามผู้เล่นเมื่อใกล้
+                    const distToPlayer = Math.sqrt(Math.pow(player.x - enemy.x, 2) + Math.pow(player.y - enemy.y, 2));
+                    if (distToPlayer < 100) {
+                        enemy.targetX = player.x;
+                        enemy.targetY = player.y;
+                    }
+                });
+            }
+
+            // ตรวจสอบการชนกัน
+            function checkCollisions() {
+                // ชนกับศัตรู
+                enemies.forEach(enemy => {
+                    const dist = Math.sqrt(Math.pow(player.x - enemy.x, 2) + Math.pow(player.y - enemy.y, 2));
+                    if (dist < player.size + enemy.size / 2) {
+                        isGameRunning = false;
+                        showGameOverScreen();
+                    }
+                });
+
+                // ชนกับจุดหมายปลายทาง
+                const distToDestination = Math.sqrt(Math.pow(player.x - destination.x, 2) + Math.pow(player.y - destination.y, 2));
+                if (distToDestination < player.size + destination.radius) {
+                    isGameRunning = false;
+                    showGameWinScreen();
+                }
+            }
+
+            // แสดงหน้าจอ "เกมจบแล้ว"
+            function showGameOverScreen() {
+                gameOverOverlay.classList.add('active');
+            }
+
+            // แสดงหน้าจอ "คุณชนะแล้ว"
+            function showGameWinScreen() {
+                gameWinOverlay.classList.add('active');
+            }
+            
+            // วาดผู้เล่น
+            function drawPlayer() {
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, player.size, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.closePath();
+            }
+
+            // วาดศัตรูและเสียงสะท้อน
+            function drawEnemies() {
+                enemies.forEach(enemy => {
+                    // วาดวงกลมเสียงสะท้อน (มองเห็นได้ตลอด)
+                    ctx.beginPath();
+                    // วงกลมเสียงสะท้อนจะโปร่งใสและมีขนาดใหญ่ขึ้นตามระยะ
+                    const echoRadius = (Date.now() % 2000) / 2000 * 100 + enemy.size;
+                    const alpha = 1 - (echoRadius / 150);
+                    ctx.arc(enemy.x, enemy.y, echoRadius, 0, Math.PI * 2);
+                    ctx.strokeStyle = `rgba(0, 255, 255, ${alpha * 0.5})`;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.closePath();
+
+                    // วาดศัตรู (เมื่ออุปกรณ์พิเศษทำงาน)
+                    if (isDeviceActive) {
+                        ctx.beginPath();
+                        ctx.arc(enemy.x, enemy.y, enemy.size, 0, Math.PI * 2);
+                        ctx.fillStyle = enemy.color;
+                        ctx.fill();
+                        ctx.closePath();
+                    }
+                });
+            }
+            
+            // วาดจุดหมายปลายทาง
+            function drawDestination() {
+                ctx.beginPath();
+                ctx.arc(destination.x, destination.y, destination.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#00ff00';
+                ctx.fill();
+                ctx.closePath();
+                
+                // วงแหวนเรืองแสง
+                ctx.beginPath();
+                ctx.arc(destination.x, destination.y, destination.radius + 5, 0, Math.PI * 2);
+                ctx.strokeStyle = '#00ff00';
+                ctx.lineWidth = 3;
+                ctx.shadowColor = '#00ff00';
+                ctx.shadowBlur = 15;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+                ctx.closePath();
+            }
+
+            // ลูปหลักของเกม
+            function gameLoop() {
+                if (!isGameRunning) return;
+
+                // ล้าง Canvas
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#0a0a0a';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                updatePlayer();
+                updateEnemies();
+                checkCollisions();
+                
+                drawDestination();
+                drawPlayer();
+                drawEnemies();
+
+                requestAnimationFrame(gameLoop);
+            }
+
+            // ปุ่มเริ่มต้นและเล่นใหม่
+            startButton.addEventListener('click', () => {
+                setupAudio();
+                startGame();
+            });
+
+            restartButton.addEventListener('click', startGame);
+            winRestartButton.addEventListener('click', startGame);
+        });
+    </script>
+</body>
+</html>
